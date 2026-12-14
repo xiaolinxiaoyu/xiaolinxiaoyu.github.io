@@ -392,15 +392,6 @@ function initCarousel() {
     img.setAttribute("fetchpriority", index === 0 ? "high" : "low");
   });
 
-  if (isMobileViewport && (saveDataEnabled || lowBandwidth)) {
-    originals.forEach((img) => {
-      const src = (img.getAttribute("src") || "").toLowerCase();
-      if (src.endsWith("/1_png.jpg")) {
-        img.setAttribute("src", "images/carousel/1.jpg");
-      }
-    });
-  }
-
   const cloneBatch = originals.map((img) => {
     const copy = img.cloneNode(true);
     copy.setAttribute("data-carousel-clone", "true");
@@ -506,7 +497,7 @@ function initCarousel() {
     }
     const target = event.target;
     if (!(target instanceof HTMLImageElement)) return;
-    const originalSrc = target.getAttribute("src");
+    const originalSrc = target.dataset.original || target.getAttribute("src");
     if (!originalSrc) return;
     openImagePreview(originalSrc, target.getAttribute("alt") || "Preview");
   });
@@ -615,57 +606,45 @@ function initMusic() {
   if (!music || !musicToggle || !panel || !trackName || !prevBtn || !playPauseBtn || !nextBtn) return;
 
   music.volume = 0.1;
-  music.loop = false;
-  let playlist = [];
+  // Start the HTML track immediately, even on a slow playlist request.
+  const firstSrc = music.getAttribute("src");
+  let playlist = [{ src: firstSrc, name: "Bubble Gum", artist: "NewJeans" }];
   let currentIndex = 0;
   let recentErrorCount = 0;
-  let playlistReady = false;
+  let wantsPlayback = true;
+  let needsGesture = false;
+  let attempt = 0;
 
-  function getDefaultPlaylist() {
-    const source = music.querySelector("source");
-    const sourceSrc = source ? source.getAttribute("src") : "";
-    if (!sourceSrc) return [];
-    return [{ src: sourceSrc, name: "未命名歌曲", artist: "未知作者" }];
-  }
-
-  async function loadPlaylistData() {
+  async function loadPlaylist() {
+    prevBtn.disabled = nextBtn.disabled = true;
     try {
-      const response = await fetch("data/music.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("playlist load failed");
-      const payload = await response.json();
-      if (!Array.isArray(payload)) throw new Error("playlist is not array");
-
-      playlist = payload
-        .map((item) => ({
-          src: typeof item.src === "string" ? item.src : "",
-          name: typeof item.name === "string" ? item.name : "未命名歌曲",
-          artist: typeof item.artist === "string" ? item.artist : "未知作者"
-        }))
-        .filter((item) => item.src);
-
-      if (!playlist.length) throw new Error("playlist is empty");
-    } catch (_) {
-      playlist = getDefaultPlaylist();
-    }
-  }
-
-  async function ensurePlaylistReady() {
-    if (playlistReady) return;
-    await loadPlaylistData();
-    playlistReady = true;
-  }
-
-  async function ensureTrackPrepared() {
-    await ensurePlaylistReady();
-    if (!playlist.length) return;
-    if (!music.src) {
-      await loadTrack(0, false);
+      const response = await fetch("data/music.json", { cache: "no-cache" });
+      if (!response.ok) throw new Error("Playlist unavailable");
+      const items = (await response.json()).filter(item => typeof item?.src === "string" && item.src);
+      if (!items.length) return;
+      playlist = items;
+      const index = items.findIndex(item => item.src === firstSrc);
+      if (index < 0) {
+        loadTrack(0);
+      } else {
+        currentIndex = index;
+        showTrack();
+      }
+    } catch (error) {
+      console.warn("使用默认歌曲", error);
+    } finally {
+      prevBtn.disabled = nextBtn.disabled = playlist.length < 2;
     }
   }
 
   function syncPlayPauseIcon() {
     const playIconSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6l10 6-10 6z"></path></svg>';
     const pauseIconSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6h3v12H8zM13 6h3v12h-3z"></path></svg>';
+    playPauseBtn.setAttribute("aria-label", music.paused ? "播放" : "暂停");
+    musicToggle.classList.toggle("playing", !music.paused);
+    musicToggle.classList.toggle("needs-gesture", needsGesture);
+    musicToggle.textContent = needsGesture ? "♫ 点按播放" : "🎵";
+    musicToggle.setAttribute("aria-label", needsGesture ? "播放背景音乐" : panel.hidden ? "展开音乐控制" : "收起音乐控制");
     playPauseBtn.innerHTML = music.paused ? playIconSvg : pauseIconSvg;
   }
 
@@ -700,65 +679,49 @@ function initMusic() {
     });
   }
 
-  async function loadTrack(index, autoPlay = false) {
-    if (!playlist.length) return;
+  function showTrack() {
+    const track = playlist[currentIndex];
+    updateTrackTitle(track.name || "未命名歌曲", track.artist || "未知作者");
+  }
 
-    currentIndex = (index + playlist.length) % playlist.length;
-    const currentTrack = playlist[currentIndex];
-    music.src = currentTrack.src;
-    updateTrackTitle(currentTrack.name, currentTrack.artist);
-    music.load();
-
-    if (autoPlay) {
-      try {
-        await music.play();
-      } catch (_) {
-        music.pause();
-      }
+  async function playMusic() {
+    const id = ++attempt;
+    wantsPlayback = true;
+    try {
+      await music.play();
+      if (id !== attempt) return;
+      needsGesture = false;
+    } catch (error) {
+      if (id !== attempt || error.name === "AbortError") return;
+      needsGesture = error.name === "NotAllowedError";
     }
     syncPlayPauseIcon();
   }
 
-  function bindFirstInteractionAutoplay() {
-    const resumeOnGesture = async () => {
-      await ensureTrackPrepared();
-      if (!music.paused) return;
-      try {
-        await music.play();
-      } catch (_) {
-        return;
-      }
-      document.removeEventListener("pointerdown", resumeOnGesture);
-      document.removeEventListener("touchstart", resumeOnGesture);
-      document.removeEventListener("keydown", resumeOnGesture);
-    };
-
-    document.addEventListener("pointerdown", resumeOnGesture);
-    document.addEventListener("touchstart", resumeOnGesture, { passive: true });
-    document.addEventListener("keydown", resumeOnGesture);
+  function loadTrack(index) {
+    ++attempt;
+    currentIndex = (index + playlist.length) % playlist.length;
+    music.src = playlist[currentIndex].src;
+    showTrack();
+    if (wantsPlayback) void playMusic();
+    syncPlayPauseIcon();
   }
 
-  async function tryAutoPlayOnInit() {
-    await ensureTrackPrepared();
-    if (!playlist.length) return;
-    try {
-      await music.play();
-      musicToggle.classList.add("playing");
-    } catch (_) {
-      bindFirstInteractionAutoplay();
-    } finally {
-      syncPlayPauseIcon();
-    }
+  // Call play synchronously inside the gesture. Never undo a manual pause.
+  function resumeOnGesture(event) {
+    if (!needsGesture || !wantsPlayback || panel.contains(event.target)) return;
+    if (event.type === "keydown" && (event.repeat || event.metaKey || event.ctrlKey || event.altKey)) return;
+    void playMusic();
   }
+  document.addEventListener("click", resumeOnGesture, true);
+  document.addEventListener("touchend", resumeOnGesture, { passive: true, capture: true });
+  document.addEventListener("keydown", resumeOnGesture, true);
 
-  musicToggle.addEventListener("click", async () => {
-    const willOpen = panel.hidden;
-    panel.hidden = !willOpen;
-    musicToggle.setAttribute("aria-expanded", String(willOpen));
-    if (willOpen) {
-      await ensureTrackPrepared();
-      syncPlayPauseIcon();
-    }
+  musicToggle.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    musicToggle.setAttribute("aria-expanded", String(!panel.hidden));
+    if (!panel.hidden) showTrack();
+    syncPlayPauseIcon();
   });
 
   document.addEventListener("click", (event) => {
@@ -769,70 +732,49 @@ function initMusic() {
     if (!clickedInsidePanel && !clickedToggle) {
       panel.hidden = true;
       musicToggle.setAttribute("aria-expanded", "false");
+      musicToggle.setAttribute("aria-label", needsGesture ? "播放背景音乐" : "展开音乐控制");
     }
   });
 
-  playPauseBtn.addEventListener("click", async () => {
-    try {
-      if (music.paused) {
-        await ensureTrackPrepared();
-        await music.play();
-        musicToggle.classList.add("playing");
-      } else {
-        music.pause();
-        musicToggle.classList.remove("playing");
-      }
-      syncPlayPauseIcon();
-    } catch (_) {
-      musicToggle.classList.remove("playing");
-      syncPlayPauseIcon();
-    }
-  });
-
-  prevBtn.addEventListener("click", async () => {
-    await ensureTrackPrepared();
-    if (!playlist.length) return;
-    const autoPlay = !music.paused;
-    await loadTrack(currentIndex - 1, autoPlay);
-    if (autoPlay) musicToggle.classList.add("playing");
-  });
-
-  nextBtn.addEventListener("click", async () => {
-    await ensureTrackPrepared();
-    if (!playlist.length) return;
-    const autoPlay = !music.paused;
-    await loadTrack(currentIndex + 1, autoPlay);
-    if (autoPlay) musicToggle.classList.add("playing");
-  });
-
-  music.addEventListener("ended", () => {
-    if (!playlist.length) return;
-    void loadTrack(currentIndex + 1, true);
-    musicToggle.classList.add("playing");
-  });
-
-  music.addEventListener("play", () => {
-    musicToggle.classList.add("playing");
-    syncPlayPauseIcon();
-  });
-
-  music.addEventListener("pause", () => {
-    musicToggle.classList.remove("playing");
-    syncPlayPauseIcon();
-  });
-
-  music.addEventListener("error", () => {
-    if (!playlist.length) return;
-    recentErrorCount += 1;
-    if (recentErrorCount >= playlist.length) {
-      recentErrorCount = 0;
+  playPauseBtn.addEventListener("click", () => {
+    if (music.paused) {
+      void playMusic();
+    } else {
+      ++attempt;
+      wantsPlayback = false;
+      needsGesture = false;
       music.pause();
-      return;
+      syncPlayPauseIcon();
     }
-    void loadTrack(currentIndex + 1, true);
   });
+
+  prevBtn.addEventListener("click", () => loadTrack(currentIndex - 1));
+  nextBtn.addEventListener("click", () => loadTrack(currentIndex + 1));
+  music.addEventListener("ended", () => loadTrack(currentIndex + 1));
+  music.addEventListener("playing", () => {
+    recentErrorCount = 0;
+    needsGesture = false;
+    syncPlayPauseIcon();
+  });
+  music.addEventListener("pause", syncPlayPauseIcon);
+
+  const playlistReady = loadPlaylist();
+  music.addEventListener("error", async () => {
+    const failedSrc = music.src;
+    await playlistReady;
+    if (music.src !== failedSrc || !music.error) return;
+    if (++recentErrorCount < playlist.length) {
+      loadTrack(currentIndex + 1);
+    } else {
+      recentErrorCount = 0;
+      needsGesture = false;
+      updateTrackTitle("音乐加载失败", "请稍后重试");
+      syncPlayPauseIcon();
+    }
+  });
+  showTrack();
   syncPlayPauseIcon();
-  void tryAutoPlayOnInit();
+  void playMusic();
 }
 
 function updateThemeButtonLabel(isNightMode) {

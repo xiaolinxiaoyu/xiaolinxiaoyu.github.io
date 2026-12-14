@@ -6,7 +6,7 @@
   <title>林鱼の小屋</title>
   <link rel="icon" href="favicon.ico">
   <link rel="preconnect" href="https://fonts.font.im" crossorigin>
-  <link rel="stylesheet" href="https://fonts.font.im/css?family=ZCOOL+KuaiLe&display=swap">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.font.im/css?family=ZCOOL+KuaiLe&display=swap">
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -57,14 +57,14 @@
       <div class="carousel-widget">
         <div class="carousel" id="photoCarousel">
           <div class="carousel-track" id="carouselTrack">
-            <img src="images/carousel/0.jpg" alt="我们的合照" loading="lazy" decoding="async">
-            <img src="images/carousel/182924.jpeg" alt="我们的合照" loading="lazy" decoding="async">
-            <img src="images/carousel/26226.jpg" alt="我们的合照" loading="lazy" decoding="async">
-            <img src="images/carousel/1.jpg" alt="我们的合照" loading="lazy" decoding="async">
-            <img src="images/carousel/3.jpg" alt="我们的合照" loading="lazy" decoding="async">
-            <img src="images/carousel/4.jpg" alt="我们的合照" loading="lazy" decoding="async">
-            <img src="images/carousel/5.jpg" alt="我们的合照" loading="lazy" decoding="async">
-            <img src="images/carousel/6.jpg" alt="我们的合照" loading="lazy" decoding="async">
+            <img src="images/carousel/thumbs/0.jpg" data-original="images/carousel/0.jpg" alt="我们的合照" loading="eager" fetchpriority="high" decoding="async">
+            <img src="images/carousel/thumbs/182924.jpeg" data-original="images/carousel/182924.jpeg" alt="我们的合照" loading="lazy" decoding="async">
+            <img src="images/carousel/thumbs/26226.jpg" data-original="images/carousel/26226.jpg" alt="我们的合照" loading="lazy" decoding="async">
+            <img src="images/carousel/thumbs/1.jpg" data-original="images/carousel/1.jpg" alt="我们的合照" loading="lazy" decoding="async">
+            <img src="images/carousel/thumbs/3.jpg" data-original="images/carousel/3.jpg" alt="我们的合照" loading="lazy" decoding="async">
+            <img src="images/carousel/thumbs/4.jpg" data-original="images/carousel/4.jpg" alt="我们的合照" loading="lazy" decoding="async">
+            <img src="images/carousel/thumbs/5.jpg" data-original="images/carousel/5.jpg" alt="我们的合照" loading="lazy" decoding="async">
+            <img src="images/carousel/thumbs/6.jpg" data-original="images/carousel/6.jpg" alt="我们的合照" loading="lazy" decoding="async">
    
           </div>
           <div class="carousel-dots" id="carouselDots" aria-hidden="true"></div>
@@ -179,8 +179,7 @@
     <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换昼夜主题">🌙</button>
     <button id="musicToggle" class="music-fab" type="button" aria-label="展开音乐控制" aria-expanded="false">🎵</button>
   </div>
-  <audio id="ourMusic" preload="none" loop>
-    <source src="music/BubbleGum.mp3" type="audio/mpeg">
+  <audio id="ourMusic" src="music/BubbleGum.mp3" preload="none">
     你的浏览器不支持音频播放。
   </audio>
 

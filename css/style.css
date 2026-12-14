@@ -2316,3 +2316,19 @@ body.theme-night .home-page-btn {
     transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.2);
   }
 }
+
+.music-fab.needs-gesture {
+  width: auto;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: #fff4f8;
+  color: #853858;
+  box-shadow: 0 2px 10px #77355522;
+  opacity: 1;
+  white-space: nowrap;
+}
+
+body.theme-night .music-fab.needs-gesture {
+  background: #443452;
+  color: #ffe3ef;
+}
